@@ -14,7 +14,10 @@ data class GameStats(
     val trophies: Int = 100,
     val lastDailyBonusClaimed: Long = 0L,
     val unlockedEggsCsv: String = "egg_common",
-    val unlockedAchievementsCsv: String = ""
+    val unlockedAchievementsCsv: String = "",
+    val nickname: String = "",
+    val email: String = "",
+    val isAuthenticated: Boolean = false
 ) {
     fun isEggUnlocked(eggId: String): Boolean {
         return unlockedEggsCsv.split(",").contains(eggId)

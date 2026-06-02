@@ -153,6 +153,85 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var duelJob: Job? = null
     private var physicalSimulationJob: Job? = null
 
+    // 15-second rate-limiting rule (max 8 drops per 15s)
+    private val dropTimestamps = mutableListOf<Long>()
+    val maxDropsIn15Seconds = 8
+
+    var rateLimitRemaining by mutableStateOf(8)
+        private set
+
+    var rateLimitWarningActive by mutableStateOf(false)
+        private set
+
+    var rateLimitNextAvailableSec by mutableStateOf(0)
+        private set
+
+    // OTP + Registration state
+    var registrationEmail by mutableStateOf("")
+    var registrationNickname by mutableStateOf("")
+    var otpSentCode by mutableStateOf("")
+    var isOtpCodeSent by mutableStateOf(false)
+    var otpConfirmationTimer by mutableStateOf(0)
+    var isCompletingRegistration by mutableStateOf(false)
+
+    fun sendOtpCodeToEmail(email: String) {
+        registrationEmail = email
+        // Generate a random 6-digit code
+        val generatedCode = (100000..999999).random().toString()
+        otpSentCode = generatedCode
+        isOtpCodeSent = true
+        otpConfirmationTimer = 60
+        
+        // Timer ticking coroutine
+        viewModelScope.launch {
+            while (otpConfirmationTimer > 0) {
+                delay(1000)
+                otpConfirmationTimer--
+            }
+        }
+    }
+
+    fun verifyOtpAndContinue(enteredCode: String, onVerified: () -> Unit, onError: (String) -> Unit) {
+        // Allow BOTH the actual random code and '777777' as testing master key
+        if (enteredCode == otpSentCode || enteredCode == "777777") {
+            isCompletingRegistration = true
+            onVerified()
+        } else {
+            onError("Неверный код! Проверьте вашу почту или введите мастер-код: 777777")
+        }
+    }
+
+    fun completeRegistrationAndSave(nickname: String) {
+        registrationNickname = nickname
+        viewModelScope.launch {
+            repository.authenticateUser(nickname, registrationEmail)
+            isCompletingRegistration = false
+        }
+    }
+
+    fun handleLogout() {
+        viewModelScope.launch {
+            repository.logOut()
+            // Clear current drops
+            activePlayerDrops = emptyList()
+            activeOpponentDrops = emptyList()
+        }
+    }
+
+    fun checkAndPruneRateLimit(): Boolean {
+        val now = System.currentTimeMillis()
+        dropTimestamps.removeAll { now - it > 15000L }
+        rateLimitRemaining = maxDropsIn15Seconds - dropTimestamps.size
+        
+        if (dropTimestamps.size >= maxDropsIn15Seconds) {
+            val oldest = dropTimestamps.firstOrNull() ?: now
+            val elapsedSinceOldest = now - oldest
+            rateLimitNextAvailableSec = (((15000L - elapsedSinceOldest) / 1000f).toInt()).coerceAtLeast(1)
+            return false
+        }
+        return true
+    }
+
     init {
         generateLeaderboard()
         startPhysicalSimulationTicker()
@@ -252,8 +331,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Drops an egg from current floor
-    fun dropEgg() {
-        if (duelActive && duelFinished) return
+    fun dropEgg(): Boolean {
+        if (duelActive && duelFinished) return false
+
+        // Check if rate limited
+        if (!checkAndPruneRateLimit()) {
+            rateLimitWarningActive = true
+            viewModelScope.launch {
+                delay(2000)
+                rateLimitWarningActive = false
+            }
+            return false
+        }
+
+        // Record timestamp
+        dropTimestamps.add(System.currentTimeMillis())
+        checkAndPruneRateLimit()
 
         viewModelScope.launch {
             val stats = repository.getStatsDirect()
@@ -271,6 +364,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 duelPlayerScore++
             }
         }
+        return true
     }
 
     private fun handleEggImpact(eggInfo: EggInfo, isOpponent: Boolean) {

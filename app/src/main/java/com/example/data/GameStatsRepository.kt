@@ -107,6 +107,16 @@ class GameStatsRepository(private val dao: GameStatsDao) {
         }
     }
 
+    suspend fun authenticateUser(nickname: String, email: String) {
+        val current = getStatsDirect()
+        updateStats(current.copy(nickname = nickname, email = email, isAuthenticated = true))
+    }
+
+    suspend fun logOut() {
+        val current = getStatsDirect()
+        updateStats(current.copy(nickname = "", email = "", isAuthenticated = false))
+    }
+
     fun getFloorUpgradeCost(currentFloor: Int): Long {
         val diff = (currentFloor - 60) / 5
         return 200L + (diff * 150L) // cost escalates with current floors

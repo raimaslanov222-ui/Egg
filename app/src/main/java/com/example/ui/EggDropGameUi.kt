@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -55,93 +56,97 @@ fun EggDropGameUi(viewModel: GameViewModel) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("app_scaffold"),
-        bottomBar = {
-            if (!viewModel.duelActive) {
-                GameBottomNavigation(
-                    activeTab = viewModel.activeTab,
-                    onTabSelected = { viewModel.activeTab = it }
-                )
-            }
-        }
-    ) { innerPadding ->
-        Box(
+    if (!stats.isAuthenticated) {
+        AuthScreen(viewModel = viewModel)
+    } else {
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF0F172A), // Slate 900
-                            Color(0xFF020617)  // Slate 950
-                        )
-                    )
-                )
-        ) {
-            when (viewModel.activeTab) {
-                0 -> SoloArenaTab(
-                    viewModel = viewModel,
-                    stats = stats,
-                    onShowUpgrade = { showUpgradeDialog = true }
-                )
-                1 -> ShopTab(
-                    viewModel = viewModel,
-                    stats = stats,
-                    onShowMessage = { snackbarMessage = it }
-                )
-                2 -> OnlineArenaTab(
-                    viewModel = viewModel,
-                    stats = stats
-                )
-                3 -> TrophiesAndTasksTab(
-                    viewModel = viewModel,
-                    stats = stats,
-                    onShowMessage = { snackbarMessage = it }
-                )
-            }
-
-            // Simple snackbar overlay
-            snackbarMessage?.let { msg ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp, start = 24.dp, end = 24.dp)
-                        .testTag("snackbar_card"),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = msg,
-                        modifier = Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold
+                .testTag("app_scaffold"),
+            bottomBar = {
+                if (!viewModel.duelActive) {
+                    GameBottomNavigation(
+                        activeTab = viewModel.activeTab,
+                        onTabSelected = { viewModel.activeTab = it }
                     )
                 }
             }
-
-            // Skyscraper upgrade confirmation dialog
-            if (showUpgradeDialog) {
-                SkyscraperUpgradeDialog(
-                    currentFloor = stats.maxFloor,
-                    upgradeCost = viewModel.getFloorUpgradeCost(stats.maxFloor),
-                    onConfirm = {
-                        viewModel.upgradeSkyscraper(
-                            onSuccess = {
-                                snackbarMessage = "Небоскреб успешно построен выше! Тек. этаж: ${stats.maxFloor + 5}"
-                                showUpgradeDialog = false
-                            },
-                            onError = { err ->
-                                snackbarMessage = err
-                                showUpgradeDialog = false
-                            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF0F172A), // Slate 900
+                                Color(0xFF020617)  // Slate 950
+                            )
                         )
-                    },
-                    onDismiss = { showUpgradeDialog = false }
-                )
+                    )
+            ) {
+                when (viewModel.activeTab) {
+                    0 -> SoloArenaTab(
+                        viewModel = viewModel,
+                        stats = stats,
+                        onShowUpgrade = { showUpgradeDialog = true }
+                    )
+                    1 -> ShopTab(
+                        viewModel = viewModel,
+                        stats = stats,
+                        onShowMessage = { snackbarMessage = it }
+                    )
+                    2 -> OnlineArenaTab(
+                        viewModel = viewModel,
+                        stats = stats
+                    )
+                    3 -> TrophiesAndTasksTab(
+                        viewModel = viewModel,
+                        stats = stats,
+                        onShowMessage = { snackbarMessage = it }
+                    )
+                }
+
+                // Simple snackbar overlay
+                snackbarMessage?.let { msg ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 16.dp, start = 24.dp, end = 24.dp)
+                            .testTag("snackbar_card"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = msg,
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                // Skyscraper upgrade confirmation dialog
+                if (showUpgradeDialog) {
+                    SkyscraperUpgradeDialog(
+                        currentFloor = stats.maxFloor,
+                        upgradeCost = viewModel.getFloorUpgradeCost(stats.maxFloor),
+                        onConfirm = {
+                            viewModel.upgradeSkyscraper(
+                                onSuccess = {
+                                    snackbarMessage = "Небоскреб успешно построен выше! Тек. этаж: ${stats.maxFloor + 5}"
+                                    showUpgradeDialog = false
+                                },
+                                onError = { err ->
+                                    snackbarMessage = err
+                                    showUpgradeDialog = false
+                                }
+                            )
+                        },
+                        onDismiss = { showUpgradeDialog = false }
+                    )
+                }
             }
         }
     }
@@ -219,6 +224,14 @@ fun SoloArenaTab(
     onShowUpgrade: () -> Unit
 ) {
     val currentEgg = EggRegistry.getEggById(stats.currentEggId)
+    val leadDrop = viewModel.activePlayerDrops.firstOrNull()
+
+    // Smoothly follow the leading drop (pan vertical viewport along with the falling egg!)
+    val cameraProgress by animateFloatAsState(
+        targetValue = leadDrop?.progress ?: 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "camera_progress"
+    )
 
     Column(
         modifier = Modifier
@@ -236,41 +249,57 @@ fun SoloArenaTab(
         ) {
             Column {
                 Text(
-                    text = "Небоскреб",
-                    color = Color(0xFF94A3B8),
+                    text = if (stats.nickname.isNotEmpty()) "👤 ${stats.nickname}" else "Игрок",
+                    color = Color(0xFF4ADE80),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "${stats.maxFloor}-й этаж 🏢",
                     color = Color.White,
-                    fontSize = 20.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            // Coin counter with animated pop
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF151929)),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Color(0xFFFFD700).copy(0.2f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Logout option to comfortably test authentication
+                IconButton(
+                    onClick = { viewModel.handleLogout() },
+                    modifier = Modifier.size(36.dp)
                 ) {
-                    Text(
-                        text = "🪙",
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(end = 6.dp)
+                    Icon(
+                        imageVector = Icons.Default.ExitToApp,
+                        contentDescription = "Выйти из аккаунта",
+                        tint = Color(0xFFEF4444).copy(0.8f)
                     )
-                    Text(
-                        text = "${stats.coins}",
-                        color = Color(0xFFFFD700),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.testTag("coins_text")
-                    )
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                // Coin counter with animated pop
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF151929)),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFFFFD700).copy(0.2f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "🪙",
+                            fontSize = 16.sp,
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+                        Text(
+                            text = "${stats.coins}",
+                            color = Color(0xFFFFD700),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.testTag("coins_text")
+                        )
+                    }
                 }
             }
         }
@@ -332,13 +361,14 @@ fun SoloArenaTab(
                     isOpponent = false,
                     maxFloor = stats.maxFloor,
                     drops = viewModel.activePlayerDrops,
-                    particles = viewModel.activeParticles
+                    particles = viewModel.activeParticles,
+                    cameraProgress = cameraProgress
                 )
             }
 
             // Decorative Clouds or Labels
             Text(
-                text = "Кликните СБРОС внизу 👇",
+                text = if (leadDrop != null) "Камера следит за падением...🎥" else "Кликните СБРОС внизу 👇",
                 color = Color.White.copy(0.4f),
                 fontSize = 11.sp,
                 modifier = Modifier
@@ -377,16 +407,59 @@ fun SoloArenaTab(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Huge interactive drop button with bouncy tap animation
+        // Rolling 15-second rate limits row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Заряд сброса: ",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "${viewModel.rateLimitRemaining}/${viewModel.maxDropsIn15Seconds} 🔋",
+                    color = if (viewModel.rateLimitRemaining <= 2) Color(0xFFEF4444) else Color(0xFF4ADE80),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (viewModel.rateLimitWarningActive) {
+                Text(
+                    text = "Лимит дотигнут! Ждите ${viewModel.rateLimitNextAvailableSec}с",
+                    color = Color(0xFFEF4444),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.animateContentSize()
+                )
+            } else {
+                Text(
+                    text = "Ограничение: 8 яиц в 15 сек",
+                    color = Color(0xFF94A3B8).copy(alpha = 0.8f),
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Huge interactive drop button with bouncy tap animation and rate warning colors
+        val targetButtonColor = if (viewModel.rateLimitWarningActive) Color(0xFFEF4444) else Color(0xFF6366F1)
+        val buttonText = if (viewModel.rateLimitWarningActive) "ЛИМИТ СБРОСОВ ПРЕВЫШЕН!" else "СБРОСИТЬ ЯЙЦО!"
         Button(
             onClick = { viewModel.dropEgg() },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp)
                 .testTag("drop_egg_button"),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1)),
+            colors = ButtonDefaults.buttonColors(containerColor = targetButtonColor),
             shape = RoundedCornerShape(16.dp),
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp)
         ) {
@@ -395,8 +468,8 @@ fun SoloArenaTab(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.Start) {
                     Text(
-                        "СБРОСИТЬ ЯЙЦО!",
-                        fontSize = 16.sp,
+                        buttonText,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -416,7 +489,8 @@ fun DrawScope.drawSkyscraperCanvas(
     isOpponent: Boolean,
     maxFloor: Int,
     drops: List<EggDropInstance>,
-    particles: List<Particle>
+    particles: List<Particle>,
+    cameraProgress: Float = 0f
 ) {
     val canvasWidth = size.width
     val canvasHeight = size.height
@@ -431,7 +505,7 @@ fun DrawScope.drawSkyscraperCanvas(
     val groundY = canvasHeight * 0.88f
     val towerHeight = groundY - roofY
 
-    // 1. Draw Star sky particles (Static stars)
+    // 1. Draw Star sky particles (Static background remains fixed to represent space!)
     val starPositions = listOf(
         Offset(canvasWidth * 0.1f, canvasHeight * 0.2f),
         Offset(canvasWidth * 0.85f, canvasHeight * 0.15f),
@@ -447,98 +521,109 @@ fun DrawScope.drawSkyscraperCanvas(
         )
     }
 
-    // 2. Draw ground Splat Zone pavement
-    drawRect(
-        color = Color(0xFF1E293B),
-        topLeft = Offset(0f, groundY),
-        size = Size(canvasWidth, canvasHeight - groundY)
-    )
-
-    // Warning strip tiles
-    val step = 40f
-    var currX = 0f
-    while (currX < canvasWidth) {
-        drawLine(
-            color = Color(0xFFF59E0B),
-            start = Offset(currX, groundY),
-            end = Offset(currX + 20f, groundY + 15f),
-            strokeWidth = 5f
-        )
-        currX += step
+    // Camera movement: as egg falls down, the skyscraper vertically shifts up, centering the camera on the egg!
+    val translationY = if (cameraProgress > 0f) {
+        val eggY = roofY + cameraProgress * towerHeight
+        val targetSway = (canvasHeight * 0.5f) - eggY
+        targetSway * cameraProgress
+    } else {
+        0f
     }
 
-    // 3. Draw active Skyscraper column
-    drawRect(
-        color = Color(0xFF1E293B), // Dark slate body
-        topLeft = Offset(towerLeft, roofY),
-        size = Size(towerWidth, towerHeight)
-    )
-    // Draw tower highlight edge outline
-    drawRect(
-        color = Color(0xFF334155),
-        topLeft = Offset(towerLeft, roofY),
-        size = Size(towerWidth, towerHeight),
-        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f)
-    )
+    translate(left = 0f, top = translationY) {
+        // 2. Draw ground Splat Zone pavement
+        drawRect(
+            color = Color(0xFF1E293B),
+            topLeft = Offset(0f, groundY),
+            size = Size(canvasWidth, canvasHeight - groundY)
+        )
 
-    // 4. Draw Skyscraper window grid
-    val rows = 12
-    val cols = 3
-    val spacingY = towerHeight / (rows + 1)
-    val spacingX = towerWidth / (cols + 1)
+        // Warning strip tiles
+        val step = 40f
+        var currX = 0f
+        while (currX < canvasWidth) {
+            drawLine(
+                color = Color(0xFFF59E0B),
+                start = Offset(currX, groundY),
+                end = Offset(currX + 20f, groundY + 15f),
+                strokeWidth = 5f
+            )
+            currX += step
+        }
 
-    for (r in 1..rows) {
-        val windY = roofY + r * spacingY
-        for (c in 1..cols) {
-            val windX = towerLeft + c * spacingX
-            // glow colors based on floor range
-            val valGlow = if (r % 3 == 0) Color(0xFFFFD700).copy(0.4f) else Color(0xFFFFD700).copy(0.8f)
-            drawRect(
-                color = valGlow,
-                topLeft = Offset(windX - 6f, windY - 10f),
-                size = Size(12f, 20f)
+        // 3. Draw active Skyscraper column
+        drawRect(
+            color = Color(0xFF1E293B), // Dark slate body
+            topLeft = Offset(towerLeft, roofY),
+            size = Size(towerWidth, towerHeight)
+        )
+        // Draw tower highlight edge outline
+        drawRect(
+            color = Color(0xFF334155),
+            topLeft = Offset(towerLeft, roofY),
+            size = Size(towerWidth, towerHeight),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f)
+        )
+
+        // 4. Draw Skyscraper window grid
+        val rows = 12
+        val cols = 3
+        val spacingY = towerHeight / (rows + 1)
+        val spacingX = towerWidth / (cols + 1)
+
+        for (r in 1..rows) {
+            val windY = roofY + r * spacingY
+            for (c in 1..cols) {
+                val windX = towerLeft + c * spacingX
+                // glow colors based on floor range
+                val valGlow = if (r % 3 == 0) Color(0xFFFFD700).copy(0.4f) else Color(0xFFFFD700).copy(0.8f)
+                drawRect(
+                    color = valGlow,
+                    topLeft = Offset(windX - 6f, windY - 10f),
+                    size = Size(12f, 20f)
+                )
+            }
+        }
+
+        // 5. Draw launch platform springboard at the roof
+        drawRect(
+            color = Color(0xFFEF4444), // red ramp
+            topLeft = Offset(towerLeft - 15f, roofY - 8f),
+            size = Size(35f, 8f)
+        )
+
+        // 6. Draw active falling eggs
+        drops.forEach { drop ->
+            val eggY = roofY + drop.progress * towerHeight
+            val eggX = towerLeft + 2.5f // dropped slightly to the left side
+
+            // Draw cute Egg oval with custom color
+            drawOval(
+                color = drop.eggInfo.color,
+                topLeft = Offset(eggX - 10f, eggY - 15f),
+                size = Size(20f, 30f)
+            )
+            // Shell contour highlight
+            drawOval(
+                color = Color.Black.copy(0.4f),
+                topLeft = Offset(eggX - 10f, eggY - 15f),
+                size = Size(20f, 30f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f)
             )
         }
-    }
 
-    // 5. Draw launch platform springboard at the roof
-    drawRect(
-        color = Color(0xFFEF4444), // red ramp
-        topLeft = Offset(towerLeft - 15f, roofY - 8f),
-        size = Size(35f, 8f)
-    )
+        // 7. Draw exploded particles
+        particles.forEach { p ->
+            // Render physical vector splat circles
+            val absoluteX = if (isOpponent) canvasWidth * 0.70f + p.x else canvasWidth * 0.35f + p.x
+            val absoluteY = groundY + p.y
 
-    // 6. Draw active falling eggs
-    drops.forEach { drop ->
-        val eggY = roofY + drop.progress * towerHeight
-        val eggX = towerLeft + 2.5f // dropped slightly to the left side
-
-        // Draw cute Egg oval with custom color
-        drawOval(
-            color = drop.eggInfo.color,
-            topLeft = Offset(eggX - 10f, eggY - 15f),
-            size = Size(20f, 30f)
-        )
-        // Shell contour highlight
-        drawOval(
-            color = Color.Black.copy(0.4f),
-            topLeft = Offset(eggX - 10f, eggY - 15f),
-            size = Size(20f, 30f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f)
-        )
-    }
-
-    // 7. Draw exploded particles
-    particles.forEach { p ->
-        // Render physical vector splat circles
-        val absoluteX = if (isOpponent) canvasWidth * 0.70f + p.x else canvasWidth * 0.35f + p.x
-        val absoluteY = groundY + p.y
-
-        drawCircle(
-            color = Color(p.color).copy(alpha = p.alpha),
-            radius = p.size,
-            center = Offset(absoluteX, absoluteY)
-        )
+            drawCircle(
+                color = Color(p.color).copy(alpha = p.alpha),
+                radius = p.size,
+                center = Offset(absoluteX, absoluteY)
+            )
+        }
     }
 }
 
