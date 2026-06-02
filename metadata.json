@@ -1,0 +1,6 @@
+{
+  "name": "Egg Drop Simulator",
+  "description": "Drop eggs from high floors, upgrade skyscrapers, unlock rare eggs, win real-time simulated online duels, and dominate the global leaderboard!",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
